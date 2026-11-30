@@ -494,7 +494,11 @@ function paintStatus(pwEst, pwW){
   else setRow('st_heat', V.pwr > 50 ? 'on' : 'off',
               V.pwr > 50 ? V.pwr.toFixed(0) + ' Вт' : 'выкл');
 
+  // Сырец гонят на другом аппарате: вода идёт мимо датчика протока,
+  // авария по протоку на плате выключена — «нет протока» тут не беда.
+  const syrec = (PULT.SEL['SET Mode'] || {}).state === 'Перегон сырца';
   if (V.flow === undefined) setRow('st_cool','', '—');
+  else if (syrec && V.flow < 0.3) setRow('st_cool','', 'не следим (сырец)');
   else setRow('st_cool', V.flow >= 0.3 ? 'on' : 'bad',
               V.flow >= 0.3 ? V.flow.toFixed(2) + ' л/мин' : 'нет протока');
 
@@ -503,10 +507,12 @@ function paintStatus(pwEst, pwW){
 
   // Обязательных датчиков четыре. T5 на входе воды пока не куплен,
   // поэтому его отсутствие — не неисправность, а «ещё нет».
-  const T = ['kub','carga','otbor','voda'];
+  // На сырце (Гена 30.11) стоят только куб и верх Г-насадки (роль «Царга»),
+  // отбора и воды там нет — считаем из двух, иначе вечно красное «2 из 4».
+  const T = syrec ? ['kub','carga'] : ['kub','carga','otbor','voda'];
   const live = T.filter(k => V[k] !== undefined).length;
-  setRow('st_sens', live === 4 ? 'on' : live ? 'bad' : '',
-         live + ' из 4' + (inletTemp().real && V.vodaIn !== undefined ? ' + T5' : ''));
+  setRow('st_sens', live === T.length ? 'on' : live ? 'bad' : '',
+         live + ' из ' + T.length + (inletTemp().real && V.vodaIn !== undefined ? ' + T5' : ''));
 
   const st = PULT.state;
   setRow('st_link', st === 'live' ? 'on' : st === 'idle' ? '' : 'bad',
