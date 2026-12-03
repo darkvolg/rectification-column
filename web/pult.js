@@ -36,6 +36,7 @@ const CH = {
   'sensor/Trend T2':     {k:'trend', n:'Скорость роста 2/3', i:'',      u:'°C/мин',     d:3, ms:0.02, lo:-.05,hi:.15,  norm:[-0.01,0.01], hiWarn:0.01},
   'sensor/T4 Voda':      {k:'voda',  n:'Вода, выход',     i:'T4',       u:'°C',   d:1, ms:1, lo:10,  hi:80,   norm:[20,55],   hiAlarm:55},
   'sensor/T5 Voda Vhod': {k:'vodaIn',n:'Вода, вход',      i:'T5',       u:'°C',   d:1, ms:1, lo:0,   hi:40,   norm:[5,25]},
+  'sensor/T6 Par':       {k:'par',   n:'Пар',             i:'T6',       u:'°C',   d:2, ms:0.5, lo:20,  hi:100,  norm:[60,98]},
   'sensor/Power Water':  {k:'pwrW',  n:'Мощность',        i:'по воде',  u:'Вт',   d:0, ms:50, lo:0,   hi:2000, norm:[700,1300]},
   'sensor/Water Total':  {k:'wtot',  n:'Расход за партию',i:'',         u:'л',    d:1, ms:5, lo:0,   hi:1500, norm:[0,1500]},
   'sensor/Voltage':      {k:'volt',  n:'Сеть',            i:'',         u:'В',    d:1, ms:5, lo:180, hi:260,  norm:[205,240]},
@@ -86,7 +87,7 @@ const CLR = {
   press:'--s5', flow:'--s6',  pwr:'--s7',    kub:'--s8',
   wtot:'--s1',  rate:'--s2',  volt:'--s3',   trend:'--s4',
   vol:'--s5',   amp:'--s6',   pwrW:'--s7',   delta:'--s8',
-  tbc:'--s5',   box:'--s3',  uten:'--s3'
+  tbc:'--s5',   box:'--s3',  uten:'--s3', par:'--s4'
 };
 const DASHED = {wtot:1, rate:1, volt:1, trend:1, vol:1, amp:1, pwrW:1, delta:1, tbc:1};
 function dashOf(k){ return DASHED[k] ? [6, 4] : []; }
@@ -97,17 +98,23 @@ function dashOf(k){ return DASHED[k] ? [6, 4] : []; }
 /* Назначение датчиков: какая роль сидит на каком слоте.
    Роль живёт в контроллере (select с restore_value), поэтому переживает
    перезагрузку и одинакова для всех, кто откроет пульт. */
+/* Поправка с прошивки 0.6.0 принадлежит ДАТЧИКУ, а не роли: CAL Slot N —
+   поправка датчика, который сейчас в слоте N; плата хранит её по адресу.
+   Где роль — колонна или сырец: rig 'k' колонна, 's' сырец, '' обе. */
 const ROLES = [
-  {sel:'SLOT T1 Kub',       t:'Куб · T1',         bind:'BIND T1 Kub',       cal:'CAL T1 Kub'},
-  {sel:'SLOT T2 Carga',     t:'Царга 2/3 · T2',   bind:'BIND T2 Carga',     cal:'CAL T2 Carga'},
-  {sel:'SLOT T3 Otbor',     t:'Отбор · T3',       bind:'BIND T3 Otbor',     cal:'CAL T3 Otbor'},
-  {sel:'SLOT T4 Voda',      t:'Вода выход · T4',  bind:'BIND T4 Voda',      cal:'CAL T4 Voda'},
-  {sel:'SLOT T5 Voda Vhod', t:'Вода вход · T5',   bind:'BIND T5 Voda Vhod', cal:'CAL T5 Voda Vhod'}
+  {sel:'SLOT T1 Kub',       t:'Куб · T1',         bind:'BIND T1 Kub',       rig:'',  sh:'Куб'},
+  {sel:'SLOT T2 Carga',     t:'Царга 2/3 · T2',   bind:'BIND T2 Carga',     rig:'k', sh:'Царга'},
+  {sel:'SLOT T3 Otbor',     t:'Отбор · T3',       bind:'BIND T3 Otbor',     rig:'k', sh:'Отбор'},
+  {sel:'SLOT T4 Voda',      t:'Вода выход · T4',  bind:'BIND T4 Voda',      rig:'',  sh:'Вода вых'},
+  {sel:'SLOT T5 Voda Vhod', t:'Вода вход · T5',   bind:'BIND T5 Voda Vhod', rig:'',  sh:'Вода вх'},
+  {sel:'SLOT T6 Par',       t:'Пар · T6',         bind:'BIND T6 Par',       rig:'s', sh:'Пар',
+   hint:'сырец: верх трубы, вход в холодильник'}
 ];
 const SEL = {};    // 'SLOT T1 Kub' -> {state, options}
-const CAL = {};    // 'CAL T1 Kub' -> поправка °C, хранится в плате
+const CAL = {};    // 1..6 -> поправка датчика в этом слоте, °C (NaN — слот пуст)
 const BIND = {};   // 'BIND T1 Kub' -> «слот 2 · 0x3b…» либо «ПРОПАЛ 0x…»
 const SLOT = {};   // 1..6 -> градусы, чтобы видеть, какой датчик греется
+const SLOTADDR = {}; // 1..6 -> '0x3b0000005209c928' или ''
 
 const NUM = {
   'number/SET Voda Max':  {k:'vodaMax',  n:'Вода на выходе, авария',  u:'°C',    d:1, min:40,  max:75,   step:0.5},
@@ -403,10 +410,18 @@ function connect(addr){
       if (isFinite(nv)){ N[NUM[d.id].k] = nv; subs.forEach(f => f('num')); }
       return;
     }
-    // Поправка датчика по роли — число в плате, идёт за адресом датчика.
-    if (d.id.indexOf('number/CAL ') === 0){
+    // Поправка датчика, стоящего в слоте N. Пустой слот — NaN.
+    if (d.id.indexOf('number/CAL Slot ') === 0){
+      const n = parseInt(d.id.slice(16), 10);
       const cv = parseFloat(d.value);
-      if (isFinite(cv)){ CAL[d.id.slice(7)] = cv; subs.forEach(f => f('role')); }
+      CAL[n] = isFinite(cv) ? cv : NaN;
+      subs.forEach(f => f('role'));
+      return;
+    }
+    if (d.id === 'text_sensor/Slot Addrs'){
+      String(d.value === undefined ? d.state : d.value).split(';')
+        .forEach((a, i) => { SLOTADDR[i + 1] = a; });
+      subs.forEach(f => f('role'));
       return;
     }
     if (d.id.indexOf('select/') === 0){
@@ -915,7 +930,8 @@ function setHaCfg(url, token){
    собирается в памяти целиком, поэтому просим по 16 КБ за раз.
    ============================================================ */
 // Колонки журнала платы, которые нужны СТРОКЕ ЖУРНАЛА.
-const SD_COL = {kub: 1, otbor: 3, carga: 2, voda: 13, volt: 10, press: 15, rate: 16};
+// Пар T6 (с 0.6.0) — после колонки «Аварии» (18), чтобы её не сдвигать.
+const SD_COL = {kub: 1, otbor: 3, carga: 2, voda: 13, volt: 10, press: 15, rate: 16, par: 19};
 
 /* Для ГРАФИКОВ берём всё, что плата пишет: журнал строится по колонкам
    бумажного бланка, а на графике полезно и давление, и проток, и обе
@@ -923,7 +939,8 @@ const SD_COL = {kub: 1, otbor: 3, carga: 2, voda: 13, volt: 10, press: 15, rate:
 const SD_ALL = {
   kub: 1, carga: 2, otbor: 3, delta: 4, trend: 5,
   pwr: 7, pwrW: 8, amp: 9, uten: 10, flow: 11, wtot: 12,   // 10 с 17.11.2026 — на ТЭНе
-  voda: 13, vodaIn: 14, press: 15, rate: 16, vol: 17
+  voda: 13, vodaIn: 14, press: 15, rate: 16, vol: 17,
+  par: 19                                                // 18 — «Аварии»
 };
 
 function sdUrl(path){
@@ -1788,8 +1805,10 @@ function toHexColor(cl){
    Разметку не трогаем: роль и подсказка навешиваются здесь,
    поэтому любая новая плашка получает их автоматически. */
 function armEditors(){
-  document.querySelectorAll('.mimic .chip[id^="ch_"]').forEach(g => {
-    const k = g.id.slice(3);
+  // ch_<канал> — колонна; data-k — плашки картинки сырца (там id другие,
+  // потому что те же каналы стоят на обеих картинках).
+  document.querySelectorAll('.mimic .chip[id^="ch_"], .mimic .chip[data-k]').forEach(g => {
+    const k = g.dataset.k || g.id.slice(3);
     if (!BYK[k] || g.dataset.armed) return;
     g.dataset.armed = '1';
     g.setAttribute('role', 'button');
@@ -1937,7 +1956,7 @@ window.PULT = {
   push, slice, range, severity, col, saveHist, clearHist, histInfo, kubAbv, ABV_MIN_T,
   lim, setLim, resetLim, limUser, thrKind, editor, armEditors, NUMOF, toHexColor,
   lineColor, dashOf, setPal, resetPal, palUser, setNumber,
-  ROLES, SEL, SLOT, BIND, CAL, setSelect, pressBtn,
+  ROLES, SEL, SLOT, SLOTADDR, BIND, CAL, setSelect, pressBtn,
   jrnLoad, jrnSave, jrnRow, jrnAdd, jrnMark, jrnInfo, jrnEvery,
   jrnMergeRows, jrnSrcName, jrnBucket, jrnHHMM, jrnFmtVal, jrnHasData, JREAL,
   pogArchive, pogList, pogDel, pogRestore, pogSummary,

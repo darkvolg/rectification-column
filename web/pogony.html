@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="pult.css?v=20261113a">
+<link rel="stylesheet" href="pult.css?v=20261203a">
 </head>
 <body>
 
@@ -91,7 +91,7 @@
   страдает: стереть архив с экрана нельзя, только вынув карту.
 </footer>
 
-<script src="pult.js?v=20261117a"></script>
+<script src="pult.js?v=20261203a"></script>
 <script src="xlsx.js?v=20260912e"></script>
 <script>
 "use strict";
@@ -175,7 +175,8 @@ function boardCols(){
     {w:13, s:S.PRESS},   // 15 Давление
     {w:13, s:S.CELL2},   // 16 Скорость отбора
     {w:11, s:S.CELL2},   // 17 Отобрано
-    {w:9,  s:S.CELL2}    // 18 Аварии
+    {w:9,  s:S.CELL2},   // 18 Аварии
+    {w:11, s:S.TEMP}     // 19 Пар T6 (с прошивки 0.6.0, после «Аварии»)
   ];
 }
 

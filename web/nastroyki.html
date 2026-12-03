@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="pult.css?v=20261113a">
+<link rel="stylesheet" href="pult.css?v=20261203a">
 </head>
 <body>
 
@@ -53,33 +53,41 @@
 
   <div class="card wide">
     <h3>Какой датчик где стоит</h3>
-    <p>Прошивка не знает заранее, какой датчик куда вкручен. Она видит только
-    то, что нашла на шине — <strong>слоты</strong>. Роль назначается здесь и
-    хранится в самом контроллере, поэтому переживает перезагрузку и одинакова
-    на всех устройствах.</p>
-    <p>Запоминается при этом <strong>адрес датчика</strong>, а не номер слота.
-    Слоты нумеруются по возрастанию адресов, и новый датчик на шине сдвигает
-    нумерацию — роль же остаётся на своём железе. Под каждой ролью написано,
-    на каком слоте её датчик сейчас и какой у него адрес. Надпись
-    <strong>ПРОПАЛ</strong> значит, что датчик был назначен, а на шине его
-    нет: обрыв или отвалившаяся клемма. Показания роли в этом случае пустые —
-    чужие показания вместо своих были бы опаснее.</p>
-    <p><strong>Как определить, где какой:</strong> зажми датчик в кулаке и
-    смотри таблицу слотов — который поехал вверх, тот и в руке. Выбери его
-    в нужной строке.</p>
+    <div class="note calm">
+      <span aria-hidden="true">◆</span>
+      <span><b>Как поменять датчик:</b>
+      1) воткни датчик при выключенной плате или нажми ниже «Перезагрузить
+      плату»: новые датчики плата ищет только при включении;
+      2) зажми датчик в кулаке — в таблице подсветится его слот;
+      3) в строке нужной роли выбери этот слот;
+      4) поправку впиши один раз в таблице слотов — она запомнится за самим
+      датчиком и поедет с ним в любую роль.</span>
+    </div>
+    <p><strong>Слот</strong> — это не гнездо на плате, а номер, под которым
+    плата нашла датчик. Номера раздаются по порядку адресов и сдвигаются,
+    когда добавишь датчик. Роль и поправка держатся за <strong>адрес</strong>
+    датчика, поэтому от сдвига не теряются. Надпись <strong>ПРОПАЛ</strong>
+    под ролью — датчик был назначен, а сейчас его на шине нет (обрыв,
+    отвалилась клемма). Показания роли тогда пустые: лучше прочерк, чем
+    чужие цифры.</p>
 
     <table class="slots" id="slottab">
-      <thead><tr><th>Слот</th><th>Сырое, без поправки</th></tr></thead>
+      <thead><tr><th>Слот</th><th>Датчик</th><th>Роль</th><th>Сырое</th>
+        <th>Поправка, °C</th><th>С поправкой</th></tr></thead>
       <tbody></tbody>
     </table>
 
     <div id="roles"></div>
 
-    <p class="jhint">Роль «нет» — датчик не подключён. Тогда плашка на пульте
-    пустая, а аварии по ней молчат: лучше честное «нет данных», чем чужое
-    показание. Номера слотов после добавления датчика сдвигаются, а роли — нет:
-    они держатся за адрес. Заменил сам датчик на новый — назначь роль заново,
-    у нового железа адрес другой.</p>
+    <p class="jhint">Роль «нет» — датчик не подключён: плашка пустая, аварии
+    по ней молчат. <b>Пар · T6</b> — для перегона сырца (верх трубы, где
+    начинается холодильник); на колонне ставь «нет». Поправка — сколько
+    ПРИБАВИТЬ к показанию: датчик в кипятке показал 100,81 при эталоне
+    100,28 — поправка −0,53.</p>
+
+    <div class="btnrow">
+      <button class="btn" id="reboot">Перезагрузить плату (найти новые датчики)</button>
+    </div>
 
     <h3 style="margin-top:28px">Пороги и уставки</h3>
     <p>Пороги показа, цвет линии, уставка контроллера, объём куба и температура
@@ -278,7 +286,7 @@
   <code>index.html?ip=192.168.0.55</code>
 </footer>
 
-<script src="pult.js?v=20261117a"></script>
+<script src="pult.js?v=20261203a"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -339,20 +347,60 @@ setInterval(histView, 5000);
 /* Слоты — сырое железо, роли — смысл. Перерисовываем на каждое событие,
    чтобы во время «зажми в кулаке» цифры бежали в реальном времени. */
 let prevSlot = {};
+const has = v => v !== null && v !== undefined && isFinite(v);
+// Какие роли сидят на слоте n — по выбранному в списке роли «Слот n».
+function rolesOn(n){
+  return PULT.ROLES.filter(r => {
+    const st = PULT.SEL[r.sel];
+    return st && parseInt((st.state || '').replace(/\D/g, ''), 10) === n;
+  }).map(r => r.sh);
+}
 function drawSlots(){
   const tb = $('#slottab').querySelector('tbody');
-  let html = '';
+  if (!tb.dataset.built){
+    let html = '';
+    for (let i = 1; i <= 6; i++){
+      html += '<tr data-slot="' + i + '"><td>Слот ' + i + '</td>' +
+              '<td class="adr"></td><td class="rl"></td><td class="v raw"></td>' +
+              '<td><input type="number" step="0.01" min="-5" max="5" inputmode="decimal" ' +
+              'data-cal="' + i + '" aria-label="Поправка датчика в слоте ' + i + ', °C"></td>' +
+              '<td class="v fin"></td></tr>';
+    }
+    tb.innerHTML = html;
+    tb.dataset.built = '1';
+    // Поправка пишется на АДРЕС датчика, стоящего сейчас в слоте:
+    // плата сама запоминает её за датчиком, а не за номером.
+    tb.querySelectorAll('input[data-cal]').forEach(el => {
+      el.onchange = async () => {
+        const n = +el.dataset.cal;
+        if (!has(PULT.SLOT[n])){ PULT.toast('Слот пуст — поправку некому записать'); return; }
+        const v = parseFloat(String(el.value).replace(',', '.'));
+        if (!isFinite(v) || v < -5 || v > 5){ PULT.toast('Поправка от −5 до +5 °C'); return; }
+        if (await PULT.setNumber('CAL Slot ' + n, v.toFixed(2)))
+          PULT.toast('Поправка записана за датчиком слота ' + n);
+      };
+    });
+  }
   for (let i = 1; i <= 6; i++){
+    const tr = tb.querySelector('[data-slot="' + i + '"]');
     const v = PULT.SLOT[i];
-    const has = (v !== null && v !== undefined);
     // подсветим тот слот, что заметно потеплел — это и есть датчик в руке
     const was = prevSlot[i];
-    const hot = has && was !== undefined && (v - was) > 0.4;
-    if (has) prevSlot[i] = v;
-    html += '<tr class="' + (hot ? 'hot' : '') + '"><td>Слот ' + i + '</td>' +
-            '<td class="v">' + (has ? v.toFixed(2) + ' °C' : '— пусто') + '</td></tr>';
+    tr.className = has(v) && was !== undefined && (v - was) > 0.4 ? 'hot' : '';
+    if (has(v)) prevSlot[i] = v;
+    const a = PULT.SLOTADDR[i] || '';
+    // Хвост адреса — его видно и под ролью, по нему сверяешь «тот ли это»
+    tr.querySelector('.adr').textContent = a ? '…' + a.slice(-6) : (has(v) ? '' : '—');
+    tr.querySelector('.adr').title = a;
+    tr.querySelector('.rl').textContent = has(v) ? (rolesOn(i).join(', ') || 'свободен') : '';
+    tr.querySelector('.raw').textContent = has(v) ? v.toFixed(2) + ' °C' : '— пусто';
+    const c = PULT.CAL[i];
+    const ci = tr.querySelector('input');
+    ci.disabled = !has(v);
+    if (document.activeElement !== ci) ci.value = has(v) && isFinite(c) ? c.toFixed(2) : '';
+    tr.querySelector('.fin').textContent =
+      has(v) ? (v + (isFinite(c) ? c : 0)).toFixed(2) + ' °C' : '';
   }
-  tb.innerHTML = html;
 }
 
 function drawRoles(){
@@ -360,23 +408,13 @@ function drawRoles(){
   if (!box.dataset.built){
     box.innerHTML = PULT.ROLES.map(r =>
       '<div class="rolerow"><label>' + r.t +
+        (r.hint ? '<span class="bind">' + r.hint + '</span>' : '') +
         '<span class="bind" data-bind="' + r.sel + '"></span></label>' +
       '<select data-sel="' + r.sel + '"></select>' +
-      '<span class="now" data-now="' + r.sel + '"></span>' +
-      '<span class="cal">поправка <input type="number" step="0.01" min="-5" max="5" ' +
-        'inputmode="decimal" data-cal="' + r.cal + '" aria-label="Поправка ' + r.t + ', °C"> °C</span></div>').join('');
+      '<span class="now" data-now="' + r.sel + '"></span></div>').join('');
     box.dataset.built = '1';
     box.querySelectorAll('select').forEach(el => {
       el.onchange = () => PULT.setSelect(el.dataset.sel, el.value);
-    });
-    // Поправка: сколько ПРИБАВИТЬ к показаниям датчика (снимается в кипятке
-    // или во льду). Пишется в плату и идёт за датчиком, а не за слотом.
-    box.querySelectorAll('input[data-cal]').forEach(el => {
-      el.onchange = async () => {
-        const v = parseFloat(String(el.value).replace(',', '.'));
-        if (!isFinite(v) || v < -5 || v > 5){ PULT.toast('Поправка от −5 до +5 °C'); return; }
-        if (await PULT.setNumber(el.dataset.cal, v.toFixed(2))) PULT.toast('Поправка записана в контроллер');
-      };
     });
   }
   PULT.ROLES.forEach(r => {
@@ -391,16 +429,10 @@ function drawRoles(){
     if (el.value !== st.state) el.value = st.state;
     const n = parseInt((st.state || '').replace(/\D/g, ''), 10);
     const v = PULT.SLOT[n];
-    // В строке роли — показание С ПОПРАВКОЙ (то, что видит пульт и сирена).
-    // Сырое значение датчика — в таблице слотов выше.
-    const cal = PULT.CAL[r.cal] || 0;
-    now.textContent = (v === null || v === undefined) ? '' : (v + cal).toFixed(2) + ' °C';
-
-    // К какому железу привязана роль. Номер слота — это лишь место на
-    // шине, оно уезжает при добавлении датчика; адрес не уезжает.
-    const ci = box.querySelector('[data-cal="' + r.cal + '"]');
-    const cv = PULT.CAL[r.cal];
-    if (ci && document.activeElement !== ci) ci.value = (cv === undefined) ? '' : cv.toFixed(2);
+    // В строке роли — показание С ПОПРАВКОЙ датчика (то, что видит пульт
+    // и сирена). Сырое и саму поправку — в таблице слотов выше.
+    const c = PULT.CAL[n];
+    now.textContent = has(v) ? (v + (isFinite(c) ? c : 0)).toFixed(2) + ' °C' : '';
 
     const b = box.querySelector('[data-bind="' + r.sel + '"]');
     const txt = PULT.BIND[r.bind];
@@ -414,8 +446,18 @@ function drawRoles(){
 drawSlots(); drawRoles();
 PULT.onUpdate(what => {
   if (what === 'slot'){ drawSlots(); drawRoles(); }
-  if (what === 'role') drawRoles();
+  if (what === 'role'){ drawSlots(); drawRoles(); }
 });
+
+/* Новые датчики плата ищет только при включении — отсюда кнопка. */
+$('#reboot').onclick = () => {
+  if (!confirm('Перезагрузить плату?\n\n' +
+      '• около 20 секунд не будет данных;\n' +
+      '• режим вернётся в «Колонна» — для сырца выбери заново;\n' +
+      '• без карты памяти журнал погона в плате сотрётся.\n\n' +
+      'Посреди погона лучше не надо.')) return;
+  PULT.pressBtn('Restart', 'Плата перезагружается, ~20 секунд');
+};
 
 /* ---------- Звук аварии ---------- */
 $('#snd').checked = PULT.soundOn();

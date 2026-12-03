@@ -82,7 +82,11 @@ static const char *const MOUNT = "/sd";
 // 1200 строк по 40 байт — 48 КБ. Больше брать нельзя: у ESP32 с WiFi,
 // API и веб-сервером свободной кучи остаётся около сотни килобайт.
 static const size_t CAP = 1200;
-static const uint8_t NCH = 17;
+static const uint8_t NCH = 18;
+// Каналы 0..16 идут до колонки «Аварии», 17 и дальше — ПОСЛЕ неё.
+// Так сделано, когда добавили «Пар T6» (03.12.2026): пульт и старые файлы
+// на карте ищут аварии в 19-й колонке, и новый канал её не сдвигает.
+static const uint8_t NCH_PRE = 17;
 
 // Ответ собирается в памяти целиком, поэтому кусок ограничен. 16 КБ —
 // это около 130 строк журнала: и клиенту не мелко, и куче не больно.
@@ -108,7 +112,8 @@ static const float SCALE[NCH] = {
   100.0f,   // 13 вода вход, °C
   10.0f,    // 14 давление, мм рт.ст.
   1.0f,     // 15 скорость отбора, мл/ч
-  1.0f      // 16 отобрано, мл
+  1.0f,     // 16 отобрано, мл
+  100.0f    // 17 пар T6 (верх перегонного аппарата), °C — после «Аварии»
 };
 
 // BOM в начале — без него русский Excel покажет кракозябры
@@ -118,7 +123,8 @@ static const char *const HEAD =
   "ΔT отбор-2/3, °C;Скорость роста 2/3, °C/мин;Спирт в кубе, %;"
   "Мощность по току, Вт;Мощность по воде, Вт;Ток, А;Напряжение на ТЭНе, В;"
   "Проток, л/мин;Расход воды, л;Вода выход T4, °C;Вода вход T5, °C;"
-  "Давление, мм рт.ст.;Скорость отбора, мл/ч;Отобрано, мл;Аварии\r\n";
+  "Давление, мм рт.ст.;Скорость отбора, мл/ч;Отобрано, мл;Аварии;"
+  "Пар T6, °C\r\n";
 
 // Нет данных — отдельное значение, а не ноль: пропуск в журнале должен
 // быть виден, иначе по нему сделают неверный вывод.
@@ -195,10 +201,11 @@ inline size_t render(const Row &r, char *out, size_t max) {
     adv(n, max, snprintf(out + n, max - n, "+%u", (unsigned) (millis() / 1000)));
   }
 
-  for (uint8_t i = 0; i < NCH && n < max; i++) {
+  auto cell = [&](uint8_t i) {
+    if (n >= max) return;
     if (r.v[i] == NODATA) {
       adv(n, max, snprintf(out + n, max - n, ";"));
-      continue;
+      return;
     }
     float f = r.v[i] / SCALE[i];
     int dec = SCALE[i] >= 10000.0f ? 4 : SCALE[i] >= 1000.0f ? 3
@@ -210,8 +217,11 @@ inline size_t render(const Row &r, char *out, size_t max) {
     for (char *p = num; *p; p++)
       if (*p == '.') *p = ',';
     adv(n, max, snprintf(out + n, max - n, ";%s", num));
-  }
-  adv(n, max, snprintf(out + n, max - n, ";%u\r\n", (unsigned) r.alarms));
+  };
+  for (uint8_t i = 0; i < NCH_PRE; i++) cell(i);
+  adv(n, max, snprintf(out + n, max - n, ";%u", (unsigned) r.alarms));
+  for (uint8_t i = NCH_PRE; i < NCH; i++) cell(i);
+  adv(n, max, snprintf(out + n, max - n, "\r\n"));
   return n;
 }
 

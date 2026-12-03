@@ -1,6 +1,8 @@
 # Ректификационная колонна — P0 «прибор-наблюдатель»
-# Версия прошивки 0.5.0
+# Версия прошивки 0.6.0
 # Только измерение. Ничем не управляет.
+# 0.6.0 (03.12.2026): роль «Пар · T6» — верх перегонного аппарата (сырец);
+#   поправка теперь у ДАТЧИКА (по адресу), а не у роли: CAL Slot 1..6.
 # Схема подключения: ../P0_Сборка.md
 #
 # УСТАВКИ АВАРИЙ — в секции number: ниже, НЕ в лямбдах.
@@ -126,6 +128,7 @@ esphome:
             {id(sel_otbor),  &id(addr_otbor)},
             {id(sel_voda),   &id(addr_voda)},
             {id(sel_vhod),   &id(addr_voda_in)},
+            {id(sel_par),    &id(addr_par)},
           };
           for (auto &r : R) {
             auto cur = r.sel->active_index();
@@ -597,9 +600,9 @@ sensor:
       // Роль привязана к АДРЕСУ датчика, а не к его месту на шине:
       // зачем так и чем это грозит иначе — в kolonna_slots.h.
       // Датчик пропал с шины — NAN, а не показания соседнего.
-      // Поправка роли (CAL …) идёт за датчиком, а не за слотом.
+      // Поправка — у самого датчика (таблица cal_addr/cal_val по адресу), не у роли.
       float v = kolonna_slots::by_addr(id(addr_kub));
-      return std::isnan(v) ? v : v + id(cal_kub).state;
+      return std::isnan(v) ? v : v + kolonna_slots::cal(id(cal_addr), id(cal_val), id(addr_kub));
 
   - platform: template
     name: "T2 Carga"
@@ -613,9 +616,9 @@ sensor:
       // Роль привязана к АДРЕСУ датчика, а не к его месту на шине:
       // зачем так и чем это грозит иначе — в kolonna_slots.h.
       // Датчик пропал с шины — NAN, а не показания соседнего.
-      // Поправка роли (CAL …) идёт за датчиком, а не за слотом.
+      // Поправка — у самого датчика (таблица cal_addr/cal_val по адресу), не у роли.
       float v = kolonna_slots::by_addr(id(addr_carga));
-      return std::isnan(v) ? v : v + id(cal_carga).state;
+      return std::isnan(v) ? v : v + kolonna_slots::cal(id(cal_addr), id(cal_val), id(addr_carga));
 
   - platform: template
     name: "T3 Otbor"
@@ -629,9 +632,9 @@ sensor:
       // Роль привязана к АДРЕСУ датчика, а не к его месту на шине:
       // зачем так и чем это грозит иначе — в kolonna_slots.h.
       // Датчик пропал с шины — NAN, а не показания соседнего.
-      // Поправка роли (CAL …) идёт за датчиком, а не за слотом.
+      // Поправка — у самого датчика (таблица cal_addr/cal_val по адресу), не у роли.
       float v = kolonna_slots::by_addr(id(addr_otbor));
-      return std::isnan(v) ? v : v + id(cal_otbor).state;
+      return std::isnan(v) ? v : v + kolonna_slots::cal(id(cal_addr), id(cal_val), id(addr_otbor));
 
   - platform: template
     name: "T4 Voda"
@@ -645,9 +648,9 @@ sensor:
       // Роль привязана к АДРЕСУ датчика, а не к его месту на шине:
       // зачем так и чем это грозит иначе — в kolonna_slots.h.
       // Датчик пропал с шины — NAN, а не показания соседнего.
-      // Поправка роли (CAL …) идёт за датчиком, а не за слотом.
+      // Поправка — у самого датчика (таблица cal_addr/cal_val по адресу), не у роли.
       float v = kolonna_slots::by_addr(id(addr_voda));
-      return std::isnan(v) ? v : v + id(cal_voda).state;
+      return std::isnan(v) ? v : v + kolonna_slots::cal(id(cal_addr), id(cal_val), id(addr_voda));
 
   - platform: template
     name: "T5 Voda Vhod"
@@ -667,9 +670,24 @@ sensor:
       // Роль привязана к АДРЕСУ датчика, а не к его месту на шине:
       // зачем так и чем это грозит иначе — в kolonna_slots.h.
       // Датчик пропал с шины — NAN, а не показания соседнего.
-      // Поправка роли (CAL …) идёт за датчиком, а не за слотом.
+      // Поправка — у самого датчика (таблица cal_addr/cal_val по адресу), не у роли.
       float v = kolonna_slots::by_addr(id(addr_voda_in));
-      return std::isnan(v) ? v : v + id(cal_voda_in).state;
+      return std::isnan(v) ? v : v + kolonna_slots::cal(id(cal_addr), id(cal_val), id(addr_voda_in));
+
+  # Пар на выходе перегонного аппарата (сырец, Гена 03.12): верх трубы,
+  # где начинается холодильник. Своя роль, чтобы на сырце не переставлять
+  # «Царгу» туда-обратно. На колонне не назначена — пусто и молчит.
+  - platform: template
+    name: "T6 Par"
+    id: t_par
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 2
+    update_interval: 10s
+    lambda: |-
+      float v = kolonna_slots::by_addr(id(addr_par));
+      return std::isnan(v) ? v : v + kolonna_slots::cal(id(cal_addr), id(cal_val), id(addr_par));
 
   # ---------- Проток охлаждающей воды: YF-S201C ----------
   # Турбинка с датчиком Холла. Ставится на ХОЛОДНЫЙ ВХОД, до дефлегматора.
@@ -1008,6 +1026,22 @@ text_sensor:
     update_interval: 30s
     lambda: 'return kolonna_slots::status(id(addr_voda_in));'
 
+  - platform: template
+    name: "BIND T6 Par"
+    id: bind_par
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: 'return kolonna_slots::status(id(addr_par));'
+
+  # Адреса всех слотов строкой «0x…;0x…;;;;» — пульт по ним подписывает
+  # в таблице слотов, какой датчик где и на какой он роли.
+  - platform: template
+    name: "Slot Addrs"
+    id: slot_addrs
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: 'return kolonna_slots::slot_addrs();'
+
   # ---------- Сеть, для стартового экрана ----------
   # Адрес платы нужен, чтобы открыть пульт, — и до появления экрана его
   # негде было посмотреть, кроме роутера или Home Assistant. Курица и яйцо:
@@ -1118,6 +1152,19 @@ select:
           if (kolonna_slots::all.empty()) return;   // ещё не загрузились
           id(addr_voda_in) = kolonna_slots::addr_by_index(i);
 
+  - platform: template
+    name: "SLOT T6 Par"
+    id: sel_par
+    optimistic: true
+    restore_value: true
+    entity_category: config
+    options: ["нет", "Слот 1", "Слот 2", "Слот 3", "Слот 4", "Слот 5", "Слот 6"]
+    initial_option: "нет"
+    on_value:
+      - lambda: |-
+          if (kolonna_slots::all.empty()) return;   // ещё не загрузились
+          id(addr_par) = kolonna_slots::addr_by_index(i);
+
   # Ритм аварийной сирены. Три на выбор — какой лучше слышно в своём
   # доме, решает ухо, а не прошивка. Проба — кнопкой «Siren Test».
   - platform: template
@@ -1155,76 +1202,99 @@ select:
     initial_option: "Вручную"
 
 number:
-  # ---------- Поправки датчиков по ролям ----------
+  # ---------- Поправки датчиков — у САМОГО датчика (с 0.6.0) ----------
   # Снимаются в стакане воды / во льду (0 °C) / в кипятке на плите.
   # Пишется то, что надо ПРИБАВИТЬ: датчик показывает 99,9 при эталоне
-  # 100,28 — поправка +0,38. Хранится в плате и живёт вместе с ролью,
-  # то есть с адресом датчика: слоты при добавлении датчиков переезжают,
-  # поправка — нет. Старые offset у слотов оставлены нулевыми.
+  # 100,28 — поправка +0,38.
+  # CAL Slot N — это поправка датчика, который СЕЙЧАС стоит в слоте N.
+  # Записал — плата кладёт её в таблицу cal_addr/cal_val на адрес этого датчика,
+  # и дальше поправка ездит с ним: в любой роли, на любом слоте.
+  # Слот пуст — поле пустое, запись игнорируется.
+  # Раньше были CAL T1…T5 по ролям; их значения перенесены в cal_seed()
+  # (kolonna_slots.h) по адресам из ACTION_PLAN.
   - platform: template
-    name: "CAL T1 Kub"
-    id: cal_kub
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    name: "CAL Slot 1"
+    id: cal_s1
     min_value: -5
     max_value: 5
     step: 0.01
     unit_of_measurement: "°C"
     mode: box
     entity_category: config
+    update_interval: 5s
+    lambda: 'return kolonna_slots::cal_slot(id(cal_addr), id(cal_val), 1);'
+    set_action:
+      - lambda: 'kolonna_slots::cal_set(id(cal_addr), id(cal_val), kolonna_slots::addr_by_index(1), x);'
 
   - platform: template
-    name: "CAL T2 Carga"
-    id: cal_carga
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    name: "CAL Slot 2"
+    id: cal_s2
     min_value: -5
     max_value: 5
     step: 0.01
     unit_of_measurement: "°C"
     mode: box
     entity_category: config
+    update_interval: 5s
+    lambda: 'return kolonna_slots::cal_slot(id(cal_addr), id(cal_val), 2);'
+    set_action:
+      - lambda: 'kolonna_slots::cal_set(id(cal_addr), id(cal_val), kolonna_slots::addr_by_index(2), x);'
 
   - platform: template
-    name: "CAL T3 Otbor"
-    id: cal_otbor
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    name: "CAL Slot 3"
+    id: cal_s3
     min_value: -5
     max_value: 5
     step: 0.01
     unit_of_measurement: "°C"
     mode: box
     entity_category: config
+    update_interval: 5s
+    lambda: 'return kolonna_slots::cal_slot(id(cal_addr), id(cal_val), 3);'
+    set_action:
+      - lambda: 'kolonna_slots::cal_set(id(cal_addr), id(cal_val), kolonna_slots::addr_by_index(3), x);'
 
   - platform: template
-    name: "CAL T4 Voda"
-    id: cal_voda
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    name: "CAL Slot 4"
+    id: cal_s4
     min_value: -5
     max_value: 5
     step: 0.01
     unit_of_measurement: "°C"
     mode: box
     entity_category: config
+    update_interval: 5s
+    lambda: 'return kolonna_slots::cal_slot(id(cal_addr), id(cal_val), 4);'
+    set_action:
+      - lambda: 'kolonna_slots::cal_set(id(cal_addr), id(cal_val), kolonna_slots::addr_by_index(4), x);'
 
   - platform: template
-    name: "CAL T5 Voda Vhod"
-    id: cal_voda_in
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    name: "CAL Slot 5"
+    id: cal_s5
     min_value: -5
     max_value: 5
     step: 0.01
     unit_of_measurement: "°C"
     mode: box
     entity_category: config
+    update_interval: 5s
+    lambda: 'return kolonna_slots::cal_slot(id(cal_addr), id(cal_val), 5);'
+    set_action:
+      - lambda: 'kolonna_slots::cal_set(id(cal_addr), id(cal_val), kolonna_slots::addr_by_index(5), x);'
+
+  - platform: template
+    name: "CAL Slot 6"
+    id: cal_s6
+    min_value: -5
+    max_value: 5
+    step: 0.01
+    unit_of_measurement: "°C"
+    mode: box
+    entity_category: config
+    update_interval: 5s
+    lambda: 'return kolonna_slots::cal_slot(id(cal_addr), id(cal_val), 6);'
+    set_action:
+      - lambda: 'kolonna_slots::cal_set(id(cal_addr), id(cal_val), kolonna_slots::addr_by_index(6), x);'
 
   # Ручная температура воды на входе — работает, когда
   # SET Voda Vhod Source = «Вручную».
@@ -1547,6 +1617,23 @@ globals:
     type: uint64_t
     restore_value: true
     initial_value: '0'
+  - id: addr_par
+    type: uint64_t
+    restore_value: true
+    initial_value: '0'
+
+  # Поправки датчиков: адрес → сколько прибавить (kolonna_slots.h).
+  # Живёт в NVS; globals сами сохраняют её, когда она поменялась.
+  # Тип — std::array, а не своя структура: глобалы объявляются в main.cpp
+  # раньше подключения kolonna_slots.h. Размер 12 = CAL_N там.
+  - id: cal_addr
+    type: std::array<uint64_t, 12>
+    restore_value: true
+    initial_value: 'kolonna_slots::cal_seed_addr()'
+  - id: cal_val
+    type: std::array<float, 12>
+    restore_value: true
+    initial_value: 'kolonna_slots::cal_seed_val()'
 
   - id: t_prev
     type: float
@@ -1565,7 +1652,7 @@ globals:
     restore_value: false
     initial_value: '0'
 
-  # Роли в обрыве (бит 0 куб … 4 вода вход): датчик был и пропал.
+  # Роли в обрыве (бит 0 куб … 4 вода вход, 5 пар): датчик был и пропал.
   - id: broken_mask
     type: uint8_t
     restore_value: false
@@ -1594,7 +1681,7 @@ interval:
   - interval: 30s
     then:
       - lambda: |-
-          float v[17] = {
+          float v[18] = {
             id(t_kub).state,          // 0  куб
             id(t_carga).state,        // 1  температура 2/3
             id(t_otbor).state,        // 2  температура отбора
@@ -1611,7 +1698,8 @@ interval:
             id(t_voda_in).state,      // 13 вода вход
             id(atm_mmhg).state,       // 14 давление
             id(otbor_rate).state,     // 15 скорость отбора
-            id(otbor_volume).state    // 16 отобрано
+            id(otbor_volume).state,   // 16 отобрано
+            id(t_par).state           // 17 пар (в CSV — после «Аварии»)
           };
           uint16_t al = 0;
           if (id(alm_flow).state)    al |= 1;
@@ -1652,14 +1740,14 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
-          static uint8_t cnt[5] = {0};
+          static uint8_t cnt[6] = {0};
           static uint8_t seen = 0;
-          const uint64_t a[5] = {id(addr_kub), id(addr_carga), id(addr_otbor),
-                                 id(addr_voda), id(addr_voda_in)};
-          const float v[5] = {id(t_kub).state, id(t_carga).state, id(t_otbor).state,
-                              id(t_voda).state, id(t_voda_in).state};
+          const uint64_t a[6] = {id(addr_kub), id(addr_carga), id(addr_otbor),
+                                 id(addr_voda), id(addr_voda_in), id(addr_par)};
+          const float v[6] = {id(t_kub).state, id(t_carga).state, id(t_otbor).state,
+                              id(t_voda).state, id(t_voda_in).state, id(t_par).state};
           uint8_t m = 0;
-          for (int k = 0; k < 5; k++) {
+          for (int k = 0; k < 6; k++) {
             if (a[k] == 0 || (k == 4 && id(sel_vin_src).active_index().value_or(0) == 1)) {
               seen &= ~(1 << k); cnt[k] = 0; continue;                   // роль = «нет» / вход вручную
             }
@@ -1861,7 +1949,15 @@ display:
             if (isnan(v)) it.printf(x, y + 10, id(f_big), "--");
             else          it.printf(x, y + 10, id(f_big), fmt, v);
           };
-          if (id(disp_page) == 0) {
+          // Сырец (Гена 03.12): аппарат другой — куб, труба, холодильник.
+          // Царги с отбором нет, главное — пар наверху и вода.
+          const bool syrec = id(sel_mode).active_index().value_or(0) == 1;
+          if (id(disp_page) == 0 && syrec) {
+            cell(0,  0,  "ПАР",     id(t_par).state,     "%.1f");
+            cell(66, 0,  "ВОДА",    id(t_voda).state,    "%.1f");
+            cell(0,  25, "КУБ",     id(t_kub).state,     "%.1f");
+            cell(66, 25, "ВОДА ВХ", id(t_voda_in).state, "%.1f");
+          } else if (id(disp_page) == 0) {
             cell(0,  0,  "ЦАРГА",  id(t_carga).state, "%.1f");
             cell(66, 0,  "ОТБОР",  id(t_otbor).state, "%.1f");
             cell(0,  25, "КУБ",    id(t_kub).state,   "%.1f");
@@ -1887,6 +1983,7 @@ display:
             else if (b & 4)  why = "ОБРЫВ: ОТБОР";
             else if (b & 8)  why = "ОБРЫВ: ВОДА ВЫХ";
             else if (b & 16) why = "ОБРЫВ: ВОДА ВХ";
+            else if (b & 32) why = "ОБРЫВ: ПАР";
           }
           if (why) {
             it.filled_rectangle(0, 51, 128, 13);

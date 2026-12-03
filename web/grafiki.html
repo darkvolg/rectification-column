@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="pult.css?v=20261113a">
+<link rel="stylesheet" href="pult.css?v=20261203a">
 </head>
 <body>
 
@@ -43,6 +43,7 @@
       <button data-p="early">Ранние признаки</button>
       <button data-p="kub">Куб и мощность</button>
       <button data-p="cool">Охлаждение</button>
+      <button data-p="syrec">Сырец</button>
     </div>
     <a class="btn prim" id="archbar" href="grafiki.html" hidden
        title="Вернуться к живым графикам">Архив</a>
@@ -78,7 +79,7 @@
   то время, что она была закрыта.
 </footer>
 
-<script src="pult.js?v=20261117a"></script>
+<script src="pult.js?v=20261203a"></script>
 <script>
 "use strict";
 const {slice, col, lineColor, V, CH} = PULT;
@@ -103,7 +104,7 @@ function arange(k, from, to){
 
 /* Порядок панелей — как смотришь во время погона: сначала верх колонны,
    потом куб, потом обвязка. */
-const PN = ['otbor','carga','delta','trend','kub','pwr','flow','voda','vodaIn','press'];
+const PN = ['otbor','carga','par','delta','trend','kub','pwr','flow','voda','vodaIn','press'];
 
 /* Приведение к общей оси. Ряд не искажается — меняется цена деления,
    иначе проток 1.5 л/мин ляжет в ноль рядом с 80 °C. */
@@ -112,6 +113,7 @@ const PRESETS = {
   front: ['carga','otbor'],
   early: ['delta','trend'],
   kub:   ['kub','pwr'],
+  syrec: ['par','kub','voda'],
   cool:  ['flow','voda','vodaIn']
 };
 
