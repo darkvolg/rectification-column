@@ -36,7 +36,7 @@ const CH = {
   'sensor/Trend T2':     {k:'trend', n:'Скорость роста 2/3', i:'',      u:'°C/мин',     d:3, ms:0.02, lo:-.05,hi:.15,  norm:[-0.01,0.01], hiWarn:0.01},
   'sensor/T4 Voda':      {k:'voda',  n:'Вода, выход',     i:'T4',       u:'°C',   d:1, ms:1, lo:10,  hi:80,   norm:[20,55],   hiAlarm:55},
   'sensor/T5 Voda Vhod': {k:'vodaIn',n:'Вода, вход',      i:'T5',       u:'°C',   d:1, ms:1, lo:0,   hi:40,   norm:[5,25]},
-  'sensor/T6 Par':       {k:'par',   n:'Пар',             i:'T6',       u:'°C',   d:2, ms:0.5, lo:20,  hi:100,  norm:[60,98]},
+  'sensor/T6 Par':       {k:'par',   n:'Пар',             i:'T6',       u:'°C',   d:2, ms:0.5, lo:20,  hi:100,  norm:[60,97], hiAlarm:97},
   'sensor/Power Water':  {k:'pwrW',  n:'Мощность',        i:'по воде',  u:'Вт',   d:0, ms:50, lo:0,   hi:2000, norm:[700,1300]},
   'sensor/Water Total':  {k:'wtot',  n:'Расход за партию',i:'',         u:'л',    d:1, ms:5, lo:0,   hi:1500, norm:[0,1500]},
   'sensor/Voltage':      {k:'volt',  n:'Сеть',            i:'',         u:'В',    d:1, ms:5, lo:180, hi:260,  norm:[205,240]},
@@ -59,6 +59,8 @@ const AL = {
     d:'Вода на выходе выше 55 °C. Пары спирта пойдут в комнату.'},
   'binary_sensor/ALARM Kub Hot':     {c:'a', sym:'▲', t:'Куб 98.5 °C',
     d:'Тело закончилось. Закрыть отбор, выключить ТЭН.'},
+  'binary_sensor/ALARM Par Hot':     {c:'a', sym:'▲', t:'Пошла вода',
+    d:'Пар наверху дошёл до уставки — сырец кончился. Гасить газ.'},
   /* soft — «внимание», а не авария: плашка жёлтая, компьютер не звонит,
      плата пищит своим ритмом. Только датчик, который работал и пропал:
      не воткнутый с самого включения тревогой не считается. */
@@ -120,7 +122,8 @@ const NUM = {
   'number/SET Voda Max':  {k:'vodaMax',  n:'Вода на выходе, авария',  u:'°C',    d:1, min:40,  max:75,   step:0.5},
   'number/SET Flow Min':  {k:'flowMin',  n:'Проток, авария ниже',     u:'л/мин', d:2, min:0.1, max:2,    step:0.05},
   'number/SET Kub Max':   {k:'kubMax',   n:'Куб, конец тела',         u:'°C',    d:1, min:90,  max:100,  step:0.1},
-  'number/SET Kub Arm':   {k:'kubArm',   n:'Куб горячий (взвод)',     u:'°C',    d:0, min:30,  max:80,   step:1},
+  'number/SET Par Max':   {k:'parMax',   n:'Пар, пошла вода (сырец)', u:'°C',    d:1, min:80,  max:100,  step:0.1},
+  'number/SET Kub Arm':   {k:'kubArm',  n:'Куб горячий (взвод)',     u:'°C',    d:0, min:30,  max:80,   step:1},
   'number/SET Pwr Warn':  {k:'pwrWarn',  n:'Мощность, порог захлёба', u:'Вт',    d:0, min:800, max:2000, step:10},
   'number/SET Trend Warn':{k:'trendWarn',n:'Скорость роста 2/3, внимание',   u:'°C/мин',d:3, min:0.002,max:0.1, step:0.001},
   'number/SET Voda Vhod Manual':{k:'vinMan',n:'Вода на входе, вручную',      u:'°C',    d:1, min:-5,  max:40,   step:0.5}
@@ -1577,7 +1580,7 @@ for (const id in CH) BYK[CH[id].k] = CH[id];
 /* Какая уставка КОНТРОЛЛЕРА относится к этому каналу.
    Не у каждого канала она есть: ΔT и отбор сирену не поднимают. */
 const NUMOF = {
-  voda:'SET Voda Max', flow:'SET Flow Min', kub:'SET Kub Max',
+  voda:'SET Voda Max', flow:'SET Flow Min', kub:'SET Kub Max', par:'SET Par Max',
   pwr:'SET Pwr Warn',  trend:'SET Trend Warn'
 };
 

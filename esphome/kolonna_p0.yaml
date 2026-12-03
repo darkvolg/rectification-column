@@ -1,9 +1,10 @@
 # Ректификационная колонна — P0 «прибор-наблюдатель»
-# Версия прошивки 0.6.1
+# Версия прошивки 0.6.2
 # Только измерение. Ничем не управляет.
 # 0.6.0 (03.12.2026): роль «Пар · T6» — верх перегонного аппарата (сырец);
 #   поправка теперь у ДАТЧИКА (по адресу), а не у роли: CAL Slot 1..6.
 # 0.6.1 (03.12.2026): экран сырца — ПАР, КУБ, СПИРТ % (воды и мощности нет: газ).
+# 0.6.2 (03.12.2026): уставка SET Par Max + авария ALARM Par Hot («пошла вода», сирена).
 # Схема подключения: ../P0_Сборка.md
 #
 # УСТАВКИ АВАРИЙ — в секции number: ниже, НЕ в лямбдах.
@@ -1366,6 +1367,22 @@ number:
     mode: box
     entity_category: config
 
+  # Конец перегона сырца по ПАРУ (Гена 03.12): пар наверху дошёл до
+  # порога — в холодильник пошла почти вода, хватит гнать. Своя уставка,
+  # не та, что у куба: пар и куб приходят к концу при разных градусах.
+  - platform: template
+    name: "SET Par Max"
+    id: set_par_max
+    optimistic: true
+    restore_value: true
+    initial_value: 97
+    min_value: 80
+    max_value: 100
+    step: 0.1
+    unit_of_measurement: "°C"
+    mode: box
+    entity_category: config
+
   - platform: template
     name: "SET Pwr Warn"
     id: set_pwr_warn
@@ -1449,6 +1466,21 @@ binary_sensor:
       float lim = id(set_kub_max).state;
       if (isnan(lim)) lim = 98.5;
       return id(t_kub).state > lim;
+    on_press:
+      - switch.turn_on: siren
+
+  # Пар дошёл до порога — пошла вода, конец перегона сырца.
+  # Роль «Пар» не назначена (на колонне) — NAN, авария молчит.
+  - platform: template
+    name: "ALARM Par Hot"
+    id: alm_par
+    lambda: |-
+      if (isnan(id(t_par).state)) return {};
+      float lim = id(set_par_max).state;
+      if (isnan(lim)) lim = 97.0;
+      return id(t_par).state > lim;
+    filters:
+      - delayed_on: 10s     # одиночный выброс датчика — не конец перегона
     on_press:
       - switch.turn_on: siren
 
@@ -1709,6 +1741,7 @@ interval:
           if (id(alm_sensor).state)  al |= 8;
           if (id(warn_power).state)  al |= 16;
           if (id(warn_front).state)  al |= 32;
+          if (id(alm_par).state)     al |= 64;   // пар на пределе (сырец)
 
           uint32_t ts = 0;
           auto t = id(ha_time).now();
@@ -1817,7 +1850,7 @@ interval:
           const uint32_t now = millis();
 
           const bool hard = id(alm_flow).state || id(alm_cooling).state
-                         || id(alm_kub).state;
+                         || id(alm_kub).state || id(alm_par).state;
           const bool soft = id(alm_sensor).state;
           const bool loud = id(siren).state;
 
@@ -1976,6 +2009,7 @@ display:
           if      (id(alm_flow).state)    why = "! НЕТ ПРОТОКА";
           else if (id(alm_cooling).state) why = "! НЕТ ОХЛАЖДЕНИЯ";
           else if (id(alm_kub).state)     why = "! КУБ НА ПРЕДЕЛЕ";
+          else if (id(alm_par).state)     why = "! ПАР: ПОШЛА ВОДА";
           else {
             // Та же маска, по которой пищит сирена: «был и пропал»
             const uint8_t b = id(broken_mask);
@@ -2019,6 +2053,7 @@ display:
           if      (id(alm_flow).state)    { l1 = "НЕТ ПРОТОКА"; l2 = "ВОДЫ"; }
           else if (id(alm_cooling).state) { l1 = "НЕТ";         l2 = "ОХЛАЖДЕНИЯ"; }
           else if (id(alm_kub).state)     { l1 = "КУБ НА";      l2 = "ПРЕДЕЛЕ"; }
+          else if (id(alm_par).state)     { l1 = "ПОШЛА ВОДА";  l2 = "ПАР НА ПРЕДЕЛЕ"; }
           else if (id(alm_sensor).state)  { l1 = "ОБРЫВ";       l2 = "ДАТЧИКА"; }
 
           it.filled_rectangle(0, 0, 128, 14);
