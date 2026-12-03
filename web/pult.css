@@ -172,7 +172,7 @@ h2:first-child{margin-top:6px}
    ============================================================ */
 .panel{background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
        padding:16px; box-shadow:var(--shadow)}
-.stage{display:grid; gap:12px; grid-template-columns:minmax(0,1fr) 250px; margin-bottom:14px}
+.stage{display:grid; gap:12px; grid-template-columns:minmax(0,1fr) 270px; margin-bottom:14px}
 @media (max-width:940px){ .stage{grid-template-columns:1fr} }
 
 .mimic{width:100%; height:auto; display:block; color:var(--ink-3)}
@@ -199,9 +199,10 @@ h2:first-child{margin-top:6px}
 .status .row{display:flex; align-items:center; gap:12px; padding:11px 0;
              border-bottom:1px solid var(--line-2); font-size:14px}
 .status .row:last-child{border-bottom:0}
-.status .row .n{flex:1; color:var(--ink-2)}
+.status .row .n{flex:1; color:var(--ink-2); white-space:nowrap}
+/* Значение в одну строку: перенос разваливал панель («газ · куб 24.5 / °C») */
 .status .row .v{font-family:var(--mono); font-variant-numeric:tabular-nums;
-                font-size:13px; color:var(--ink)}
+                font-size:13px; color:var(--ink); white-space:nowrap; text-align:right}
 .status .led{width:13px; height:13px; border-radius:3px; flex:none;
              background:var(--line); border:1px solid var(--line)}
 .status .row[data-s="on"]  .led{background:var(--ok);    border-color:var(--ok)}

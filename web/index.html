@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="pult.css?v=20261203a">
+<link rel="stylesheet" href="pult.css?v=20261203b">
 </head>
 <body>
 
@@ -591,6 +591,9 @@ function paintRig(){
     const ch = document.getElementById('ch_' + k), sc = document.getElementById('sc_' + k);
     if (ch && sc) sc.dataset.s = ch.dataset.s || '';
   });
+  // Плашка сырца уже колонны в строке — длинная подпись вылезала за край
+  if (V.kub !== undefined && V.kub < PULT.ABV_MIN_T)
+    $('#sv_abvl').textContent = 'куб холодный, счёт с ' + PULT.ABV_MIN_T.toFixed(0) + ' °C';
   // Когда конец: плата сама заорёт, когда куб дойдёт до уставки «Куб, конец».
   const kmax = PULT.N.kubMax !== undefined ? PULT.N.kubMax : 98.5;
   $('#sv_end').textContent = V.kub === undefined ? 'конец — при кубе ' + kmax.toFixed(1) + ' °C'
@@ -618,13 +621,16 @@ function paintStatus(pwEst, pwW){
   // Нагрев: реле пока нет, судим по мощности. Сырец — на газу (Гена 03.12),
   // ваттметра там нет: судим по кубу.
   if (syrec){
-    if (V.kub === undefined) setRow('st_heat','', 'газ · —');
-    else setRow('st_heat', V.kub > 40 ? 'on' : 'off',
-                'газ · куб ' + V.kub.toFixed(1) + ' °C');
+    setRow('st_heat', V.kub !== undefined && V.kub > 40 ? 'on' : V.kub === undefined ? '' : 'off',
+           V.kub !== undefined && V.kub > 40 ? 'газ' : 'газ, холодно');
   }
   else if (V.pwr === undefined) setRow('st_heat','', '—');
   else setRow('st_heat', V.pwr > 50 ? 'on' : 'off',
               V.pwr > 50 ? V.pwr.toFixed(0) + ' Вт' : 'выкл');
+  // На сырце воды и мощности не смотрим (Гена 03.12: кран на максимум,
+  // газ) — строки прячем, а не пишем в них «не следим».
+  document.getElementById('st_cool').style.display = syrec ? 'none' : '';
+  document.getElementById('st_pwrw').style.display = syrec ? 'none' : '';
   if (V.flow === undefined) setRow('st_cool','', '—');
   else if (syrec && V.flow < 0.3) setRow('st_cool','', 'не следим (сырец)');
   else setRow('st_cool', V.flow >= 0.3 ? 'on' : 'bad',
@@ -649,8 +655,7 @@ function paintStatus(pwEst, pwW){
   // Сверять две мощности имеет смысл, только когда обе МЕРЕНЫ.
   // С прикидкой по ручной температуре входа это самообман:
   // ошибка в 1 °C даёт 12 %, то есть почти всё окно сходимости.
-  if (syrec) setRow('st_pwrw','', 'газ — не считаем');
-  else if (pwEst) setRow('st_pwrw','', pwWatts(pwW) + ' · нужен T5');
+  if (pwEst) setRow('st_pwrw','', pwWatts(pwW) + ' · нужен T5');
   else if (V.pwr === undefined || V.pwrW === undefined || V.pwr < 50) setRow('st_pwrw','', '—');
   else {
     const d = 100 * (V.pwrW - V.pwr) / V.pwr;
