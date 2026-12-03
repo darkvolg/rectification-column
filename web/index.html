@@ -224,9 +224,18 @@
              Датчик T6 «Пар» — в самой верхней точке, на стыке трубы и
              холодильника. Плашки — с теми же классами, что у колонны. -->
         <g id="rigS" style="display:none">
-          <!-- нагрев под кубом -->
-          <ellipse class="k-heat" cx="470" cy="440" rx="110" ry="16" fill="url(#kGlow)"/>
-          <ellipse cx="470" cy="446" rx="104" ry="6" fill="#0F172A" opacity=".13"/>
+          <!-- нагрев: газовая конфорка (Гена 03.12: ТЭНа нет, гонит на газу).
+               Пламя горит, когда куб горячий — мощность тут не мерится. -->
+          <rect x="404" y="450" width="132" height="9" rx="3" fill="#1F2937"/>
+          <rect x="420" y="445" width="100" height="6" rx="2" fill="#4B5563"/>
+          <g class="k-heat">
+            <path d="M428 445 q4 -9 0 -13 q-4 4 0 13 Z M446 445 q5 -11 0 -15 q-5 4 0 15 Z M464 445 q5 -12 0 -16 q-5 4 0 16 Z
+                     M482 445 q5 -12 0 -16 q-5 4 0 16 Z M500 445 q5 -11 0 -15 q-5 4 0 15 Z M516 445 q4 -9 0 -13 q-4 4 0 13 Z"
+                  fill="#3B82F6" opacity=".9"/>
+            <path d="M446 445 q2 -6 0 -8 q-2 2 0 8 Z M464 445 q2 -7 0 -9 q-2 2 0 9 Z M482 445 q2 -7 0 -9 q-2 2 0 9 Z M500 445 q2 -6 0 -8 q-2 2 0 8 Z"
+                  fill="#BFDBFE"/>
+          </g>
+          <text class="lbl" x="546" y="458">ГАЗ</text>
           <!-- куб: передняя грань и крышка в перспективе -->
           <polygon points="380,330 560,330 546,314 394,314" fill="url(#kSteelTop)"/>
           <rect x="380" y="330" width="180" height="108" rx="3" fill="url(#kSteel)"/>
@@ -249,8 +258,6 @@
           <line x1="268" y1="213" x2="282" y2="233" stroke="#6B7280" stroke-width="8"/>
           <path d="M418 140 L418 176" stroke="url(#kHose)" stroke-width="12" stroke-linecap="round" fill="none"/>
           <path d="M282 233 L282 276" stroke="url(#kHose)" stroke-width="12" stroke-linecap="round" fill="none"/>
-          <line class="k-wflow" x1="418" y1="142" x2="418" y2="176"/>
-          <line class="k-wflow" x1="282" y1="276" x2="282" y2="235"/>
           <!-- колено наверху: стык трубы и холодильника -->
           <circle cx="470" cy="72" r="11" fill="url(#kSteelR)"/>
           <!-- приёмник под концом холодильника и капля -->
@@ -269,57 +276,31 @@
           <circle class="pt" cx="470" cy="60" r="5"/>
           <g stroke="currentColor" stroke-width="1" opacity=".32" stroke-dasharray="3 3">
             <line x1="475" y1="58" x2="575" y2="53"/>
-            <line x1="423" y1="160" x2="575" y2="135"/>
-            <line x1="277" y1="262" x2="189" y2="273"/>
             <line x1="560" y1="350" x2="575" y2="333"/>
-            <line x1="470" y1="438" x2="575" y2="419"/>
           </g>
 
-          <!-- плашки: справа пар, вода выход, куб, ТЭН; слева вход и проток -->
+          <!-- Плашки (Гена 03.12): только пар и куб, а главное — сколько
+               спирта ещё в кубе. Мощности нет (газ), воды нет (кран на
+               максимум, следить нечего). -->
           <g class="chip" id="sc_par" data-k="par" transform="translate(575,30)">
             <rect width="175" height="46" rx="8"/>
             <text class="cl" x="11" y="17">ПАР · T6</text>
             <text class="cv" x="11" y="38" id="sv_par">—</text>
             <text class="cu" x="164" y="38" text-anchor="end">°C</text>
           </g>
-          <g class="chip" id="sc_voda" data-k="voda" transform="translate(575,112)">
-            <rect width="175" height="46" rx="8"/>
-            <text class="cl" x="11" y="17">ВОДА ВЫХОД · T4</text>
-            <text class="cv" x="11" y="38" id="sv_voda">—</text>
-            <text class="cu" x="164" y="38" text-anchor="end">°C</text>
-          </g>
-          <g class="chip" id="sc_abv" transform="translate(575,226)">
-            <rect width="175" height="58" rx="8"/>
-            <text class="cl" x="11" y="17">СПИРТ В КУБЕ · РАСЧЁТ</text>
-            <text class="cv" x="11" y="38" id="sv_abv">—</text>
-            <text class="cu" x="164" y="38" text-anchor="end">% об.</text>
-            <text class="cx" x="11" y="52" id="sv_abvl">—</text>
+          <g class="chip" id="sc_abv" transform="translate(575,150)">
+            <rect width="175" height="112" rx="8"/>
+            <text class="cl" x="11" y="17">СПИРТ ЕЩЁ В КУБЕ</text>
+            <text class="cv" x="11" y="52" id="sv_abv" style="font-size:34px">—</text>
+            <text class="cu" x="164" y="52" text-anchor="end">% об.</text>
+            <text class="cx" x="11" y="74" id="sv_abvl">—</text>
+            <text class="cx" x="11" y="92" id="sv_end">—</text>
           </g>
           <g class="chip" id="sc_kub" data-k="kub" transform="translate(575,310)">
             <rect width="175" height="46" rx="8"/>
             <text class="cl" x="11" y="17">КУБ · T1</text>
             <text class="cv" x="11" y="38" id="sv_kub">—</text>
             <text class="cu" x="164" y="38" text-anchor="end">°C</text>
-          </g>
-          <g class="chip" id="sc_pwr" data-k="pwr" transform="translate(575,390)">
-            <rect width="175" height="58" rx="8"/>
-            <text class="cl" x="11" y="17">ТЭН · МОЩНОСТЬ</text>
-            <text class="cv" x="11" y="38" id="sv_pwr">—</text>
-            <text class="cu" x="164" y="38" text-anchor="end">Вт</text>
-            <text class="cx" x="11" y="52" id="sv_va">— В · — А</text>
-          </g>
-          <g class="chip" id="sc_vodaIn" data-k="vodaIn" transform="translate(14,250)">
-            <rect width="175" height="46" rx="8"/>
-            <text class="cl" x="11" y="17" id="sl_vodaIn">ВОДА ВХОД · T5</text>
-            <text class="cv" x="11" y="38" id="sv_vodaIn">—</text>
-            <text class="cu" x="164" y="38" text-anchor="end">°C</text>
-          </g>
-          <g class="chip" id="sc_flow" data-k="flow" transform="translate(14,306)">
-            <rect width="175" height="58" rx="8"/>
-            <text class="cl" x="11" y="17">ПРОТОК</text>
-            <text class="cv" x="11" y="38" id="sv_flow">—</text>
-            <text class="cu" x="164" y="38" text-anchor="end">л/мин</text>
-            <text class="cx" x="11" y="52" id="sv_wtot">за партию: —</text>
           </g>
         </g><!-- /rigS -->
       </svg>
@@ -596,13 +577,13 @@ function paint(){
    Плашки сырца не считают ничего своего — повторяют уже посчитанные
    плашки колонны (те живут и скрытыми), кроме пара: его у колонны нет. */
 const isSyrec = () => (PULT.SEL['SET Mode'] || {}).state === 'Перегон сырца';
-const RAWCOPY = ['kub','pwr','va','voda','vodaIn','flow','wtot','abv','abvl'];
+const RAWCOPY = ['kub','abv','abvl'];
 function paintRig(){
   const s = isSyrec();
   document.getElementById('rigK').style.display = s ? 'none' : '';
   document.getElementById('rigS').style.display = s ? '' : 'none';
   document.getElementById('mimic').setAttribute('aria-label', s
-    ? 'Схема аппарата для сырца: куб, труба, наклонный холодильник. Пар наверху, вода на входе и выходе холодильника, куб и мощность ТЭНа.'
+    ? 'Схема аппарата для сырца на газовой конфорке: куб, труба, наклонный холодильник. Пар наверху, температура куба и сколько спирта ещё осталось в кубе.'
     : 'Схема колонны. Слева снизу вверх температуры по ходу колонны: ТЭН, куб, две трети царги, разность, точка отбора. Справа охлаждающая вода: вход, проток, выход, а ниже расчёт спирта в кубе и отобранный объём.');
   if (!s) return;
   RAWCOPY.forEach(k => {
@@ -610,7 +591,11 @@ function paintRig(){
     const ch = document.getElementById('ch_' + k), sc = document.getElementById('sc_' + k);
     if (ch && sc) sc.dataset.s = ch.dataset.s || '';
   });
-  $('#sl_vodaIn').textContent = $('#l_vodaIn').textContent;
+  // Когда конец: плата сама заорёт, когда куб дойдёт до уставки «Куб, конец».
+  const kmax = PULT.N.kubMax !== undefined ? PULT.N.kubMax : 98.5;
+  $('#sv_end').textContent = V.kub === undefined ? 'конец — при кубе ' + kmax.toFixed(1) + ' °C'
+    : V.kub >= kmax ? 'КОНЕЦ: куб дошёл до ' + kmax.toFixed(1)
+    : 'до конца куб +' + (kmax - V.kub).toFixed(1) + ' °C';
   const c = byKey.par, v = V.par;
   $('#sv_par').textContent = v === undefined ? '—' : v.toFixed(c.d);
   document.getElementById('sc_par').dataset.s = severity(c, v);
@@ -626,14 +611,20 @@ function paintStatus(pwEst, pwW){
   if (V.box === undefined) setRow('st_box', '', '—');
   else setRow('st_box', V.box > 55 ? 'bad' : 'on', V.box.toFixed(1) + ' °C');
 
-  // Нагрев: реле пока нет, судим по мощности
-  if (V.pwr === undefined) setRow('st_heat','', '—');
-  else setRow('st_heat', V.pwr > 50 ? 'on' : 'off',
-              V.pwr > 50 ? V.pwr.toFixed(0) + ' Вт' : 'выкл');
-
   // Сырец гонят на другом аппарате: вода идёт мимо датчика протока,
   // авария по протоку на плате выключена — «нет протока» тут не беда.
-  const syrec = (PULT.SEL['SET Mode'] || {}).state === 'Перегон сырца';
+  const syrec = isSyrec();
+
+  // Нагрев: реле пока нет, судим по мощности. Сырец — на газу (Гена 03.12),
+  // ваттметра там нет: судим по кубу.
+  if (syrec){
+    if (V.kub === undefined) setRow('st_heat','', 'газ · —');
+    else setRow('st_heat', V.kub > 40 ? 'on' : 'off',
+                'газ · куб ' + V.kub.toFixed(1) + ' °C');
+  }
+  else if (V.pwr === undefined) setRow('st_heat','', '—');
+  else setRow('st_heat', V.pwr > 50 ? 'on' : 'off',
+              V.pwr > 50 ? V.pwr.toFixed(0) + ' Вт' : 'выкл');
   if (V.flow === undefined) setRow('st_cool','', '—');
   else if (syrec && V.flow < 0.3) setRow('st_cool','', 'не следим (сырец)');
   else setRow('st_cool', V.flow >= 0.3 ? 'on' : 'bad',
@@ -658,7 +649,8 @@ function paintStatus(pwEst, pwW){
   // Сверять две мощности имеет смысл, только когда обе МЕРЕНЫ.
   // С прикидкой по ручной температуре входа это самообман:
   // ошибка в 1 °C даёт 12 %, то есть почти всё окно сходимости.
-  if (pwEst) setRow('st_pwrw','', pwWatts(pwW) + ' · нужен T5');
+  if (syrec) setRow('st_pwrw','', 'газ — не считаем');
+  else if (pwEst) setRow('st_pwrw','', pwWatts(pwW) + ' · нужен T5');
   else if (V.pwr === undefined || V.pwrW === undefined || V.pwr < 50) setRow('st_pwrw','', '—');
   else {
     const d = 100 * (V.pwrW - V.pwr) / V.pwr;
